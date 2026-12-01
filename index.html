@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LGPD na Higiene: Jogo do Sim ou Não</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,Segoe UI,Arial,sans-serif;background:#0b2545;color:#fff;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px}
+.card{background:#13315c;border-radius:16px;max-width:560px;width:100%;padding:24px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+h1{font-size:1.35rem;margin:0 0 4px;color:#8ecaff}
+.sub{opacity:.8;font-size:.9rem;margin:0 0 18px}
+.top{display:flex;justify-content:space-between;font-size:.9rem;margin-bottom:10px;flex-wrap:wrap;gap:6px}
+.bar{height:8px;background:#0b2545;border-radius:8px;overflow:hidden;margin-bottom:16px}
+.bar div{height:100%;background:#4aa3ff;width:0;transition:width .3s}
+.sit{background:#0b2545;border-radius:12px;padding:18px;font-size:1.05rem;line-height:1.5;min-height:120px;margin-bottom:16px}
+.btns{display:flex;gap:12px;flex-wrap:wrap}
+button{flex:1;min-width:140px;border:0;border-radius:12px;padding:14px;font-size:1rem;font-weight:700;cursor:pointer;color:#fff}
+button:disabled{opacity:.5;cursor:default}
+.pode{background:#22a559}
+.nao{background:#d64545}
+.start{background:#4aa3ff;color:#06203f;width:100%}
+.next{background:#4aa3ff;color:#06203f;width:100%;margin-top:12px}
+.fb{margin-top:14px;padding:14px;border-radius:12px;line-height:1.5;font-size:.95rem}
+.ok{background:#14532d}
+.erro{background:#7f1d1d}
+.hide{display:none}
+.big{font-size:2.2rem;font-weight:800;text-align:center;margin:10px 0}
+.center{text-align:center}
+</style>
+</head>
+<body>
+<div class="card">
+  <div id="intro">
+    <h1>LGPD na Higiene: Jogo do Sim ou Não</h1>
+    <p class="sub">Treinamento do mês do HDH · 14 situações · cerca de 15 minutos</p>
+    <div class="sit">Cada situação aparece na tela. Decida: <b>Pode</b> (verde) ou <b>Não pode</b> (vermelho). Acertou, ganha 10 pontos. Depois de cada resposta, a explicação aparece.</div>
+    <button class="start" onclick="começar()">Começar o jogo</button>
+  </div>
+
+  <div id="jogo" class="hide">
+    <div class="top"><span id="cnt"></span><span id="pts"></span></div>
+    <div class="bar"><div id="barra"></div></div>
+    <div class="sit" id="situacao"></div>
+    <div class="btns">
+      <button class="pode" id="bPode" onclick="responder('pode')">PODE</button>
+      <button class="nao" id="bNao" onclick="responder('nao')">NÃO PODE</button>
+    </div>
+    <div id="fb" class="fb hide"></div>
+    <button class="next hide" id="bProx" onclick="proxima()">Próxima situação</button>
+  </div>
+
+  <div id="fim" class="hide center">
+    <h1>Fim do jogo!</h1>
+    <div class="big" id="final"></div>
+    <p id="msg"></p>
+    <button class="start" onclick="reiniciar()">Jogar de novo</button>
+  </div>
+</div>
+
+<script>
+const R = [
+  {t:"Alguém liga dizendo ser médico do Sistema de Regulação e pede o nome de um paciente internado e o telefone do familiar responsável.",
+   a:"nao",
+   why:"Nunca informe por telefone sem confirmar a identidade pelos canais oficiais da instituição e da SES/SESAU. Esse é o golpe do PIX descrito no alerta da LGPD."},
+  {t:"Dois colegas comentam, no corredor, o estado de saúde de um paciente da enfermaria.",
+   a:"nao",
+   why:"Estado e diagnóstico de paciente não se comentam em corredor nem em elevador. Mesmo sem má intenção, isso expõe o paciente."},
+  {t:"Você quer fotografar a sala limpa para registrar a higienização. Na foto não aparecem pacientes, prontuários nem papéis com dados.",
+   a:"pode",
+   why:"Pode, porque a foto não mostra pessoas nem dados. Foto de paciente ou de prontuário nunca pode ser feita."},
+  {t:"Um colega pede a sua senha \"só desta vez\", para acessar o sistema.",
+   a:"nao",
+   why:"A senha é pessoal e intransferível. Não empreste, nem por um momento."},
+  {t:"Um e-mail com cara de RH pede que você atualize seu cadastro clicando em um link e informando sua senha.",
+   a:"nao",
+   why:"Não clique e não informe a senha. Confira o remetente e o endereço do link. Senha nunca se fornece por e-mail, telefone ou mensagem."},
+  {t:"Você enviou um documento para o e-mail errado. Pode tentar resolver sozinho e não avisar ninguém?",
+   a:"nao",
+   why:"Não pode. Avise imediatamente a gestão e o Encarregado de Dados (dpo@fghsaude.org.br ou canal de Compliance). Não apague o registro."},
+  {t:"Você encontra um papel com nome e CPF de um paciente no lixo comum da sala. O que você faz?",
+   a:"nao",
+   why:"Papel com dado pessoal não vai para o lixo comum. Recolha, siga o procedimento de descarte de documentos e avise o setor responsável."},
+  {t:"Um familiar pede que você mostre o prontuário da mãe internada, porque ela pediu ajuda para entender os exames.",
+   a:"nao",
+   why:"Prontuário não se mostra a familiares por conta própria. O acesso segue o canal oficial, com o titular ou o responsável legal. Encaminhe o pedido ao setor responsável."},
+  {t:"Você fotografa o carrinho de limpeza com os produtos, sem pacientes, leitos identificados nem papéis, para pedir reposição no grupo da equipe.",
+   a:"pode",
+   why:"Pode, porque a foto não mostra pessoas nem dados. Já uma foto com paciente, prontuário ou etiqueta de paciente não pode ser feita nem enviada."},
+  {t:"Um colega pede o número de celular de uma paciente internada para avisar que a limpeza do quarto vai mudar de horário.",
+   a:"nao",
+   why:"Telefone de paciente é dado pessoal e não é repassado entre colegas para recados. O aviso deve ser feito pela equipe responsável, pelo canal oficial."},
+  {t:"Você passa pelo posto e vê a tela de um sistema de outro setor com a ficha de um paciente aberta. Você pode ler para se localizar?",
+   a:"nao",
+   why:"Não pode. Não leia dados que não são da sua função. Ao ver dados abertos, feche a tela ou bloqueie o computador, e comunique o setor."},
+  {t:"Uma mensagem de número desconhecido diz que você ganhou um bônus e pede para clicar em um link e confirmar seus dados.",
+   a:"nao",
+   why:"Não clique. É golpe de phishing. Desconfie de links e pedidos de dados por mensagem, mesmo que pareçam de conhecidos, e confirme pelo canal oficial."},
+  {t:"Você precisa avisar a enfermeira que a limpeza do quarto 12 já foi feita. Você fala só com ela, pessoalmente, e informa apenas o necessário para o trabalho.",
+   a:"pode",
+   why:"Pode, porque é a comunicação necessária para o trabalho, feita com a pessoa responsável e sem expor dados a outras pessoas. Evite comentar o caso com outros colegas."}
+];
+
+let i = 0, pontos = 0, respondido = false;
+const $ = id => document.getElementById(id);
+
+function mostrar(id){ ["intro","jogo","fim"].forEach(x => $(x).classList.toggle("hide", x !== id)); }
+
+function começar(){ i = 0; pontos = 0; respondido = false; mostrar("jogo"); desenhar(); }
+
+function desenhar(){
+  const r = R[i];
+  $("cnt").textContent = "Situação " + (i+1) + " de " + R.length;
+  $("pts").textContent = "Pontos: " + pontos;
+  $("barra").style.width = (i / R.length * 100) + "%";
+  $("situacao").textContent = r.t;
+  $("fb").className = "fb hide";
+  $("bPode").disabled = false;
+  $("bNao").disabled = false;
+  $("bProx").classList.add("hide");
+  respondido = false;
+}
+
+function responder(escolha){
+  if (respondido) return;
+  respondido = true;
+  const r = R[i];
+  const acertou = escolha === r.a;
+  if (acertou) pontos += 10;
+  $("pts").textContent = "Pontos: " + pontos;
+  $("bPode").disabled = true;
+  $("bNao").disabled = true;
+  const fb = $("fb");
+  fb.className = "fb " + (acertou ? "ok" : "erro");
+  fb.textContent = (acertou ? "Acertou! +10 pontos. " : "Não foi dessa vez. ") +
+    "A resposta certa é: " + (r.a === "pode" ? "PODE" : "NÃO PODE") + ". " + r.why;
+  $("bProx").textContent = i === R.length - 1 ? "Ver resultado" : "Próxima situação";
+  $("bProx").classList.remove("hide");
+}
+
+function proxima(){
+  i++;
+  if (i >= R.length) { terminar(); return; }
+  desenhar();
+}
+
+function terminar(){
+  const total = R.length * 10;
+  $("final").textContent = pontos + " de " + total + " pontos";
+  let msg;
+  if (pontos === total) msg = "Equipe nota dez! Você conhece as regras de proteção de dados na prática.";
+  else if (pontos >= total * 0.6) msg = "Muito bem! Revise as explicações das situações que você errou.";
+  else msg = "Vale rever o material. Proteger dados de pacientes é cuidado com gente, e a equipe toda participa.";
+  $("msg").textContent = msg;
+  mostrar("fim");
+}
+
+function reiniciar(){ mostrar("intro"); }
+</script>
+</body>
+</html>
