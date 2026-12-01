@@ -27,9 +27,11 @@ button:disabled{opacity:.5;cursor:default}
 .hide{display:none}
 .big{font-size:2.2rem;font-weight:800;text-align:center;margin:10px 0}
 .center{text-align:center}
+#fogos{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:10}
 </style>
 </head>
 <body>
+<canvas id="fogos" aria-hidden="true"></canvas>
 <div class="card">
   <div id="intro">
     <h1>LGPD na Higiene: Jogo do Sim ou Não</h1>
@@ -153,9 +155,79 @@ function terminar(){
   else msg = "Vale rever o material. Proteger dados de pacientes é cuidado com gente, e a equipe toda participa.";
   $("msg").textContent = msg;
   mostrar("fim");
+  iniciarFogos();
 }
 
-function reiniciar(){ mostrar("intro"); }
+let animacaoFogos = null;
+function iniciarFogos(){
+  const canvas = $("fogos");
+  const ctx = canvas.getContext("2d");
+  if (animacaoFogos) cancelAnimationFrame(animacaoFogos);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.floor(window.innerWidth * dpr);
+  canvas.height = Math.floor(window.innerHeight * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const particulas = [];
+  const cores = ["#8ecaff","#ffd166","#ff6b6b","#7ae582","#c792ea","#ffffff"];
+  const pontosExplosao = [
+    {x:0.18,y:0.28},{x:0.78,y:0.22},{x:0.5,y:0.16},
+    {x:0.32,y:0.48},{x:0.86,y:0.48},{x:0.62,y:0.36}
+  ];
+  pontosExplosao.forEach((p, indice) => {
+    setTimeout(() => {
+      const cx = p.x * window.innerWidth;
+      const cy = p.y * window.innerHeight;
+      const quantidade = 46;
+      for(let n=0;n<quantidade;n++){
+        const angulo = Math.PI * 2 * n / quantidade + Math.random() * 0.12;
+        const velocidade = 1.5 + Math.random() * 4.2;
+        particulas.push({
+          x:cx,y:cy,
+          vx:Math.cos(angulo)*velocidade,
+          vy:Math.sin(angulo)*velocidade,
+          vida:65 + Math.random()*35,
+          tamanho:1.5 + Math.random()*2.2,
+          cor:cores[(indice+n)%cores.length]
+        });
+      }
+    }, indice * 420);
+  });
+  const inicio = performance.now();
+  function desenharAgora(agora){
+    ctx.clearRect(0,0,window.innerWidth,window.innerHeight);
+    for(let n=particulas.length-1;n>=0;n--){
+      const p=particulas[n];
+      p.x+=p.vx;
+      p.y+=p.vy;
+      p.vy+=0.035;
+      p.vx*=0.992;
+      p.vy*=0.992;
+      p.vida--;
+      ctx.globalAlpha=Math.max(0,p.vida/95);
+      ctx.fillStyle=p.cor;
+      ctx.beginPath();
+      ctx.arc(p.x,p.y,p.tamanho,0,Math.PI*2);
+      ctx.fill();
+      if(p.vida<=0) particulas.splice(n,1);
+    }
+    ctx.globalAlpha=1;
+    if(agora-inicio<5200 || particulas.length){
+      animacaoFogos=requestAnimationFrame(desenharAgora);
+    } else {
+      ctx.clearRect(0,0,window.innerWidth,window.innerHeight);
+      animacaoFogos=null;
+    }
+  }
+  animacaoFogos=requestAnimationFrame(desenharAgora);
+}
+
+function reiniciar(){
+  if(animacaoFogos) cancelAnimationFrame(animacaoFogos);
+  animacaoFogos=null;
+  const canvas=$("fogos");
+  canvas.getContext("2d").clearRect(0,0,canvas.width,canvas.height);
+  mostrar("intro");
+}
 </script>
 </body>
 </html>
